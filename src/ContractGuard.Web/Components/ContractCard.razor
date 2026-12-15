@@ -1,0 +1,143 @@
+@inject IJSRuntime JS
+
+<article class="card">
+    <header>
+        <h3>@Contract.Name</h3>
+        <button type="button" class="danger" aria-label="Delete contract @Contract.Name" @onclick="DeleteContractAsync">Delete contract</button>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(Contract.Description))
+    {
+        <p>@Contract.Description</p>
+    }
+
+    @if (Contract.Versions.Count == 0)
+    {
+        <p class="muted">No versions yet. Upload an OpenAPI specification to add the first one.</p>
+    }
+    else
+    {
+        <ul class="versions">
+            @foreach (var version in Contract.Versions.OrderByDescending(version => version.UploadedAt))
+            {
+                <li @key="version.Id">
+                    <span>
+                        <strong>@version.Number</strong>
+                        <span class="muted">@version.FileName, uploaded @version.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span>
+                    </span>
+                    <button type="button" class="danger" aria-label="Delete version @version.Number" @onclick="() => DeleteVersionAsync(version)">Delete</button>
+                </li>
+            }
+        </ul>
+    }
+
+    <label>
+        Upload a version (JSON or YAML, at most 1 MB)
+        <InputFile @key="fileInputKey" accept=".json,.yaml,.yml" OnChange="UploadAsync" />
+    </label>
+
+    @if (uploadErrors.Count > 0)
+    {
+        <div class="error" role="alert">
+            <p>@failedFileName was not added:</p>
+            <ul>
+                @foreach (var error in uploadErrors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+
+    @if (Contract.Versions.Count > 1)
+    {
+        <VersionComparison Versions="Contract.Versions" />
+    }
+</article>
+
+@code {
+    private const long MaxFileSize = 1024 * 1024;
+
+    private IReadOnlyList<string> uploadErrors = [];
+    private string failedFileName = "";
+    private int fileInputKey;
+
+    [Parameter, EditorRequired]
+    public required Contract Contract { get; set; }
+
+    [Parameter]
+    public EventCallback<ContractVersion> OnVersionUploaded { get; set; }
+
+    [Parameter]
+    public EventCallback<ContractVersion> OnVersionDeleted { get; set; }
+
+    [Parameter]
+    public EventCallback OnDeleted { get; set; }
+
+    private async Task UploadAsync(InputFileChangeEventArgs args)
+    {
+        uploadErrors = [];
+        failedFileName = args.File.Name;
+
+        if (await ReadFileAsync(args.File) is { } text)
+        {
+            await AddVersionAsync(args.File.Name, text);
+        }
+
+        fileInputKey++; // A new input lets the user select the same file again.
+    }
+
+    private async Task<string?> ReadFileAsync(IBrowserFile file)
+    {
+        if (file.Size > MaxFileSize)
+        {
+            uploadErrors = ["The file is larger than 1 MB."];
+            return null;
+        }
+
+        try
+        {
+            using var reader = new StreamReader(file.OpenReadStream(MaxFileSize));
+            return await reader.ReadToEndAsync();
+        }
+        catch (Exception exception) when (exception is IOException or JSException)
+        {
+            uploadErrors = ["The file could not be opened. Select it again."];
+            return null;
+        }
+    }
+
+    private async Task AddVersionAsync(string fileName, string text)
+    {
+        var result = SpecificationReader.Read(text);
+        uploadErrors = result.Errors;
+
+        if (result.Document is not null)
+        {
+            await OnVersionUploaded.InvokeAsync(new ContractVersion
+            {
+                Number = result.Document.Info.Version ?? "Unknown version",
+                FileName = fileName,
+                SpecificationText = text
+            });
+        }
+    }
+
+    private async Task DeleteContractAsync()
+    {
+        if (await ConfirmAsync($"Delete \"{Contract.Name}\" and all its versions? This cannot be undone."))
+        {
+            await OnDeleted.InvokeAsync();
+        }
+    }
+
+    private async Task DeleteVersionAsync(ContractVersion version)
+    {
+        if (await ConfirmAsync($"Delete version {version.Number} ({version.FileName})? This cannot be undone."))
+        {
+            await OnVersionDeleted.InvokeAsync(version);
+        }
+    }
+
+    private ValueTask<bool> ConfirmAsync(string question) => JS.InvokeAsync<bool>("confirm", question);
+}

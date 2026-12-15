@@ -62,6 +62,10 @@ Initial comparison rules:
 | Endpoint added | Non-breaking |
 | Property removed from a response | Breaking |
 | Property removed from a request | Potentially breaking |
+| Required parameter added | Breaking |
+| Optional request property or parameter becomes required | Breaking |
+
+Parameters and whole request bodies follow the request rules.
 
 ### Comparison limitations
 
@@ -79,9 +83,9 @@ Each comparison result should include:
 
 ## Tech stack
 
-- **Blazor WebAssembly (.NET):** The entire application runs in the browser. Chosen to leverage existing C#/.NET experience and avoid the need for a backend.
+- **Blazor WebAssembly (.NET 10 LTS):** The entire application runs in the browser. Chosen to leverage existing C#/.NET experience and avoid the need for a backend.
 - **Microsoft.OpenApi:** Used for parsing and working with OpenAPI specifications.
-- **Microsoft.OpenApi.Readers:** Use if required for reading JSON/YAML specifications.
+- **Microsoft.OpenApi.YamlReader:** Adds YAML support to Microsoft.OpenApi, which reads JSON by itself.
 - **Browser localStorage:** Stores contracts and versions locally without requiring a database or server.
   - All saved contracts are stored locally in the user's browser.
   - Contract data is not transmitted to an external server.
@@ -171,7 +175,7 @@ Keep the structure lightweight. Only create folders when they are needed.
 
 - Work in small, incremental steps.
 - Get the application building and running before implementing features.
-- Set up GitHub Pages deployment early with a minimal working application.
+- Do not set up or run GitHub Pages deployment until the user explicitly asks for it.
 - Implement and test the core comparison functionality before adding optional features.
 - After each implementation step, verify that the application builds and existing tests pass.
 - Use the specifications in `samples/` to verify comparison behaviour.

@@ -1,0 +1,59 @@
+@page "/"
+@inject ContractStore Store
+
+<PageTitle>ContractGuard</PageTitle>
+
+<h1>ContractGuard</h1>
+
+<p>Compare versions of an OpenAPI contract and find changes that could break the systems that depend on it.</p>
+<p class="muted">Contracts are saved only in this browser. Clearing the browser's site data removes them.</p>
+
+@if (storeError is not null)
+{
+    <p class="error store-error" role="alert">@storeError</p>
+}
+
+<ContractForm OnCreate="contract => RunAsync(() => Store.AddContractAsync(contract))" />
+
+<h2>Saved contracts</h2>
+
+@if (contracts is { Count: 0 })
+{
+    <p class="muted">No contracts yet. Create the first one above.</p>
+}
+else if (contracts is not null)
+{
+    @foreach (var contract in contracts)
+    {
+        <ContractCard @key="contract.Id"
+                      Contract="contract"
+                      OnVersionUploaded="version => RunAsync(() => Store.AddVersionAsync(contract.Id, version))"
+                      OnVersionDeleted="version => RunAsync(() => Store.DeleteVersionAsync(contract.Id, version.Id))"
+                      OnDeleted="() => RunAsync(() => Store.DeleteContractAsync(contract.Id))" />
+    }
+}
+
+@code {
+    private List<Contract>? contracts;
+    private string? storeError;
+
+    protected override Task OnInitializedAsync() => RunAsync(() => Task.CompletedTask);
+
+    /// <summary>Runs a storage action, then shows the saved contracts or the error.</summary>
+    private async Task<bool> RunAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            contracts = await Store.GetAllAsync();
+            storeError = null;
+        }
+        catch (ContractStoreException exception)
+        {
+            storeError = exception.Message;
+        }
+
+        StateHasChanged();
+        return storeError is null;
+    }
+}

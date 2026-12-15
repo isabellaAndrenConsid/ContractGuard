@@ -1,0 +1,30 @@
+<EditForm Model="contract" OnValidSubmit="CreateAsync" class="card">
+    <DataAnnotationsValidator />
+    <h2>New contract</h2>
+
+    <label for="contract-name">Name</label>
+    <InputText id="contract-name" @bind-Value="contract.Name" />
+    <ValidationMessage For="() => contract.Name" />
+
+    <label for="contract-description">Description (optional)</label>
+    <InputTextArea id="contract-description" rows="2" @bind-Value="contract.Description" />
+    <ValidationMessage For="() => contract.Description" />
+
+    <button type="submit">Create contract</button>
+</EditForm>
+
+@code {
+    private Contract contract = new();
+
+    /// <summary>Saves the contract and returns whether it succeeded.</summary>
+    [Parameter, EditorRequired]
+    public required Func<Contract, Task<bool>> OnCreate { get; set; }
+
+    private async Task CreateAsync()
+    {
+        if (await OnCreate(contract))
+        {
+            contract = new();
+        }
+    }
+}

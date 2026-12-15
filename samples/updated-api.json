@@ -1,0 +1,75 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Order API", "version": "2.0.0" },
+  "paths": {
+    "/orders": {
+      "get": {
+        "summary": "List orders",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "string" } },
+          { "name": "customerId", "in": "query", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of orders",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create an order",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/NewOrder" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created order",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Order" } }
+            }
+          }
+        }
+      }
+    },
+    "/customers": {
+      "get": {
+        "summary": "List customers",
+        "responses": { "200": { "description": "A list of customers" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "NewOrder": {
+        "type": "object",
+        "required": ["product", "quantity", "address", "deliveryDate"],
+        "properties": {
+          "product": { "type": "string" },
+          "quantity": { "type": "integer" },
+          "address": { "type": "string" },
+          "deliveryDate": { "type": "string" },
+          "giftWrap": { "type": "boolean" }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "required": ["id", "product", "quantity", "status", "currency"],
+        "properties": {
+          "id": { "type": "string" },
+          "product": { "type": "string" },
+          "quantity": { "type": "string" },
+          "status": { "type": "string", "enum": ["shipped", "delivered"] },
+          "currency": { "type": "string" },
+          "trackingUrl": { "type": "string" }
+        }
+      }
+    }
+  }
+}

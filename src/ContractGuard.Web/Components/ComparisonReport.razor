@@ -1,0 +1,64 @@
+<div class="report" role="status">
+    <p>
+        <strong>@Count(Classification.Breaking)</strong> breaking,
+        <strong>@Count(Classification.PotentiallyBreaking)</strong> potentially breaking,
+        <strong>@Count(Classification.NonBreaking)</strong> non-breaking
+    </p>
+
+    @if (Changes.Count == 0)
+    {
+        <p>No changes were found among the things ContractGuard checks. This does not guarantee that the versions are fully compatible.</p>
+    }
+</div>
+
+@foreach (var (classification, title, cssClass) in Sections.Where(section => Count(section.Classification) > 0))
+{
+    <section class="changes @cssClass">
+        <h5>@title</h5>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Endpoint</th>
+                    <th scope="col">Where</th>
+                    <th scope="col">What changed</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var change in Changes.Where(change => change.Classification == classification))
+                {
+                    <tr>
+                        <td><strong>@change.Method</strong> @change.Path</td>
+                        <td>@change.Location</td>
+                        <td>@change.Explanation</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+}
+
+<details>
+    <summary>What is checked?</summary>
+    <p>ContractGuard is not a complete compatibility analysis.</p>
+    <ul>
+        <li><strong>Checked with specific rules:</strong> added and removed endpoints, parameters and properties, changed types, removed enum values, and request data that becomes required.</li>
+        <li><strong>Reported as potentially breaking for manual review:</strong> added enum values, formats, limits, nullability, combined schemas, request data that becomes optional, response properties that become required or optional, added or removed responses and content types, and references to other files.</li>
+        <li><strong>Not checked:</strong> security, servers, headers, callbacks, webhooks, default values, parameter formatting, read-only and write-only markers, discriminators and descriptions.</li>
+        <li>A renamed path parameter is shown as one removed and one added endpoint.</li>
+        <li>If a request or response uses the same schema several times, its changes are listed once.</li>
+    </ul>
+</details>
+
+@code {
+    private static readonly (Classification Classification, string Title, string CssClass)[] Sections =
+    [
+        (Classification.Breaking, "Breaking", "breaking"),
+        (Classification.PotentiallyBreaking, "Potentially breaking", "potentially-breaking"),
+        (Classification.NonBreaking, "Non-breaking", "non-breaking")
+    ];
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<Change> Changes { get; set; }
+
+    private int Count(Classification classification) => Changes.Count(change => change.Classification == classification);
+}

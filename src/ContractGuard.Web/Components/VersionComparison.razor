@@ -1,0 +1,97 @@
+<section class="comparison" aria-label="Compare versions">
+    <h4>Compare versions</h4>
+
+    <div class="version-choice">
+        <label>
+            Old version
+            <select @bind="oldId" @bind:after="ClearReport">
+                @foreach (var version in NewestFirst)
+                {
+                    <option value="@version.Id">@version.Number (@version.FileName)</option>
+                }
+            </select>
+        </label>
+        <label>
+            New version
+            <select @bind="newId" @bind:after="ClearReport">
+                @foreach (var version in NewestFirst)
+                {
+                    <option value="@version.Id">@version.Number (@version.FileName)</option>
+                }
+            </select>
+        </label>
+        <button type="button" disabled="@(oldId == newId || isComparing)" @onclick="CompareAsync">@(isComparing ? "Comparing…" : "Compare")</button>
+    </div>
+
+    @if (oldId == newId)
+    {
+        <p class="muted">Choose two different versions.</p>
+    }
+
+    @if (error is not null)
+    {
+        <p class="error" role="alert">@error</p>
+    }
+
+    @if (changes is not null)
+    {
+        <ComparisonReport Changes="changes" />
+    }
+</section>
+
+@code {
+    private Guid oldId;
+    private Guid newId;
+    private IReadOnlyList<Change>? changes;
+    private string? error;
+    private bool isComparing;
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ContractVersion> Versions { get; set; }
+
+    private IEnumerable<ContractVersion> NewestFirst => Versions.OrderByDescending(version => version.UploadedAt);
+
+    protected override void OnParametersSet()
+    {
+        // Keep the user's choice unless a chosen version has been deleted.
+        if (Find(oldId) is null || Find(newId) is null)
+        {
+            var latest = NewestFirst.Take(2).ToList();
+            newId = latest[0].Id;
+            oldId = latest[1].Id;
+            ClearReport();
+        }
+    }
+
+    private async Task CompareAsync()
+    {
+        ClearReport();
+        isComparing = true;
+        await Task.Delay(1); // Lets the browser show the new button text before the work starts.
+
+        Compare();
+        isComparing = false;
+    }
+
+    private void Compare()
+    {
+        var oldDocument = SpecificationReader.Read(Find(oldId)!.SpecificationText).Document;
+        var newDocument = SpecificationReader.Read(Find(newId)!.SpecificationText).Document;
+
+        if (oldDocument is null || newDocument is null)
+        {
+            error = "A saved version could not be read. Delete it and upload the file again.";
+            return;
+        }
+
+        changes = ContractComparer.Compare(oldDocument, newDocument);
+    }
+
+    private void ClearReport()
+    {
+        changes = null;
+        error = null;
+    }
+
+    private ContractVersion? Find(Guid id) => Versions.FirstOrDefault(version => version.Id == id);
+}
