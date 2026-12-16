@@ -38,8 +38,8 @@ internal sealed class SchemaComparer(EndpointChanges changes, Direction directio
         }
 
         // Following a reference is slow in the browser, so it is done once per schema.
-        var oldTarget = Resolve(oldSchema);
-        var newTarget = Resolve(newSchema);
+        var oldTarget = References.Follow(oldSchema) as IOpenApiSchema;
+        var newTarget = References.Follow(newSchema) as IOpenApiSchema;
 
         if (oldTarget is null || newTarget is null)
         {
@@ -67,6 +67,7 @@ internal sealed class SchemaComparer(EndpointChanges changes, Direction directio
 
         pending.Enqueue((oldSchema.Items, newSchema.Items, location.Items()));
         pending.Enqueue((oldSchema.AdditionalProperties, newSchema.AdditionalProperties, location.Property("*")));
+        ComparePatternProperties(oldSchema, newSchema, location);
         CompareCombination("allOf", oldSchema.AllOf, newSchema.AllOf, location);
         CompareCombination("oneOf", oldSchema.OneOf, newSchema.OneOf, location);
         CompareCombination("anyOf", oldSchema.AnyOf, newSchema.AnyOf, location);
@@ -183,6 +184,8 @@ internal sealed class SchemaComparer(EndpointChanges changes, Direction directio
             ("maxLength", oldSchema.MaxLength, newSchema.MaxLength),
             ("minItems", oldSchema.MinItems, newSchema.MinItems),
             ("maxItems", oldSchema.MaxItems, newSchema.MaxItems),
+            ("minProperties", oldSchema.MinProperties, newSchema.MinProperties),
+            ("maxProperties", oldSchema.MaxProperties, newSchema.MaxProperties),
             ("uniqueItems", oldSchema.UniqueItems ?? false, newSchema.UniqueItems ?? false),
             ("additionalProperties allowed", oldSchema.AdditionalPropertiesAllowed, newSchema.AdditionalPropertiesAllowed)
         ];
@@ -190,6 +193,20 @@ internal sealed class SchemaComparer(EndpointChanges changes, Direction directio
         foreach (var (name, oldValue, newValue) in details.Where(detail => !Equals(detail.Old, detail.New)))
         {
             changes.AddWithoutRule(location.ToString(), $"'{name}' changed from {Describe(oldValue)} to {Describe(newValue)}.");
+        }
+    }
+
+    private void ComparePatternProperties(IOpenApiSchema oldSchema, IOpenApiSchema newSchema, SchemaLocation location)
+    {
+        var oldPatterns = oldSchema.PatternProperties ?? new Dictionary<string, IOpenApiSchema>();
+        var newPatterns = newSchema.PatternProperties ?? new Dictionary<string, IOpenApiSchema>();
+
+        // A pattern that was added or removed has no counterpart, which ComparePair reports.
+        foreach (var pattern in oldPatterns.Keys.Union(newPatterns.Keys))
+        {
+            oldPatterns.TryGetValue(pattern, out var oldProperty);
+            newPatterns.TryGetValue(pattern, out var newProperty);
+            pending.Enqueue((oldProperty, newProperty, location.Property(pattern)));
         }
     }
 
@@ -234,8 +251,4 @@ internal sealed class SchemaComparer(EndpointChanges changes, Direction directio
         bool flag => flag ? "true" : "false",
         _ => $"{value}"
     };
-
-    /// <summary>Returns the schema that a reference points to, or null if it cannot be found.</summary>
-    private static IOpenApiSchema? Resolve(IOpenApiSchema schema) =>
-        schema is OpenApiSchemaReference reference ? reference.RecursiveTarget : schema;
 }

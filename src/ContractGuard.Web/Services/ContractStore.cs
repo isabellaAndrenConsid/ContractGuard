@@ -12,12 +12,15 @@ public sealed class ContractStore(IJSRuntime js)
 {
     private const string StorageKey = "contractguard.contracts";
 
+    // Missing values are read as damaged data instead of crashing the page later.
+    private static readonly JsonSerializerOptions ReadOptions = new() { RespectNullableAnnotations = true };
+
     public async Task<List<Contract>> GetAllAsync()
     {
         try
         {
             var json = await js.InvokeAsync<string?>("localStorage.getItem", StorageKey);
-            return json is null ? [] : JsonSerializer.Deserialize<List<Contract>>(json) ?? [];
+            return json is null ? [] : Deserialize(json);
         }
         catch (JsonException exception)
         {
@@ -36,7 +39,12 @@ public sealed class ContractStore(IJSRuntime js)
         UpdateAsync(contracts => contracts.RemoveAll(contract => contract.Id == contractId));
 
     public Task AddVersionAsync(Guid contractId, ContractVersion version) =>
-        UpdateAsync(contracts => contracts.Find(contract => contract.Id == contractId)?.Versions.Add(version));
+        UpdateAsync(contracts =>
+        {
+            var contract = contracts.Find(contract => contract.Id == contractId)
+                ?? throw new ContractStoreException("The version was not saved because the contract no longer exists. It may have been deleted in another tab. Refresh the page to see your current contracts.");
+            contract.Versions.Add(version);
+        });
 
     public Task DeleteVersionAsync(Guid contractId, Guid versionId) =>
         UpdateAsync(contracts => contracts.Find(contract => contract.Id == contractId)?.Versions.RemoveAll(version => version.Id == versionId));
@@ -59,4 +67,17 @@ public sealed class ContractStore(IJSRuntime js)
             throw new ContractStoreException("The change could not be saved. The browser's storage may be full: delete versions you no longer need and try again.", exception);
         }
     }
+
+    private static List<Contract> Deserialize(string json)
+    {
+        var contracts = JsonSerializer.Deserialize<List<Contract>>(json, ReadOptions) ?? [];
+
+        return AreComplete(contracts, contract => contract.Id)
+            && contracts.All(contract => AreComplete(contract.Versions, version => version.Id))
+            ? contracts
+            : throw new JsonException("An item is missing or has the same id as another item.");
+    }
+
+    private static bool AreComplete<T>(List<T> items, Func<T, Guid> getId) where T : class =>
+        items.All(item => item is not null) && items.DistinctBy(getId).Count() == items.Count;
 }

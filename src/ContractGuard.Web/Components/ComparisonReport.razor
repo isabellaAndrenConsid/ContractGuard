@@ -42,8 +42,8 @@
     <p>ContractGuard is not a complete compatibility analysis.</p>
     <ul>
         <li><strong>Checked with specific rules:</strong> added and removed endpoints, parameters and properties, changed types, removed enum values, and request data that becomes required.</li>
-        <li><strong>Reported as potentially breaking for manual review:</strong> added enum values, formats, limits, nullability, combined schemas, request data that becomes optional, response properties that become required or optional, added or removed responses and content types, and references to other files.</li>
-        <li><strong>Not checked:</strong> security, servers, headers, callbacks, webhooks, default values, parameter formatting, read-only and write-only markers, discriminators and descriptions.</li>
+        <li><strong>Reported as potentially breaking for manual review:</strong> added enum values, formats, limits, pattern properties, nullability, combined schemas, request data that becomes optional, response properties that become required or optional, added or removed responses and content types, and references to other files.</li>
+        <li><strong>Not checked:</strong> security, servers, headers, callbacks, webhooks, default values, parameter formatting, read-only and write-only markers, discriminators, descriptions, examples, and less common schema keywords such as <code>not</code>, <code>if</code> and <code>contains</code>.</li>
         <li>A renamed path parameter is shown as one removed and one added endpoint.</li>
         <li>If a request or response uses the same schema several times, its changes are listed once.</li>
     </ul>

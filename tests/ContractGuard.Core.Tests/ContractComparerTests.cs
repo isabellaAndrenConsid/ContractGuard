@@ -91,6 +91,8 @@ public class ContractComparerTests
     [InlineData(OptionalText, "{type: object, properties: {a: {type: string, enum: [x]}}}")]
     [InlineData(OptionalText, "{type: object, properties: {a: {type: string, format: date}}}")]
     [InlineData(OptionalText, "{type: object, properties: {a: {type: string, maxLength: 5}}}")]
+    [InlineData("{properties: {a: {type: object, maxProperties: 1}}}", "{properties: {a: {type: object, maxProperties: 5}}}")]
+    [InlineData("{properties: {a: {type: object}}}", "{properties: {a: {type: object, minProperties: 1}}}")]
     [InlineData(OptionalText, "{type: object, properties: {a: {type: string, nullable: true}}}")]
     [InlineData(OptionalText, "{type: object, properties: {a: {}}}")]
     [InlineData(OptionalText, "{type: object, properties: {a: {type: string, oneOf: [{minLength: 1}]}}}")]
@@ -134,6 +136,19 @@ public class ContractComparerTests
         Assert.Equal((Classification.Breaking, expectedLocation), (change.Classification, change.Location));
     }
 
+    [Theory]
+    [InlineData("{patternProperties: {^x: {type: string}}}", "{patternProperties: {^x: {type: integer}}}", Classification.Breaking)]
+    [InlineData("{type: object}", "{type: object, patternProperties: {^x: {type: string}}}", Classification.PotentiallyBreaking)]
+    [InlineData("{type: object, patternProperties: {^x: {type: string}}}", "{type: object}", Classification.PotentiallyBreaking)]
+    public void PatternProperties_AreCompared(string oldSchema, string newSchema, Classification expected)
+    {
+        var change = Assert.Single(ContractComparer.Compare(
+            Document(Endpoint("/a", response: oldSchema), version: "3.1.0"),
+            Document(Endpoint("/a", response: newSchema), version: "3.1.0")));
+
+        Assert.Equal((expected, "Response 200: ^x"), (change.Classification, change.Location));
+    }
+
     [Fact]
     public void SchemaThatRefersToItself_IsComparedOnce()
     {
@@ -165,6 +180,31 @@ public class ContractComparerTests
         var change = CompareSingle(endpoint, endpoint);
 
         Assert.Equal((Classification.PotentiallyBreaking, "Response 200: a"), (change.Classification, change.Location));
+        Assert.Contains("could not be compared", change.Explanation);
+    }
+
+    [Theory]
+    [InlineData("schemas: {A: {$ref: '#/components/schemas/B'}, B: {$ref: '#/components/schemas/A'}}", "Response 200")]
+    [InlineData("schemas: {A: {$ref: '#/components/schemas/A'}}", "Response 200")]
+    [InlineData("parameters: {A: {$ref: '#/components/parameters/B'}, B: {$ref: '#/components/parameters/A'}}", "Parameters")]
+    [InlineData("requestBodies: {A: {$ref: '#/components/requestBodies/B'}, B: {$ref: '#/components/requestBodies/A'}}", "Request body")]
+    [InlineData("responses: {A: {$ref: '#/components/responses/B'}, B: {$ref: '#/components/responses/A'}}", "Response 200")]
+    public void ReferencesThatOnlyPointAtEachOther_AreReportedForReview(string components, string expectedLocation)
+    {
+        var kind = components[..components.IndexOf(':')];
+        var reference = $"{{$ref: '#/components/{kind}/A'}}";
+        var paths = "  /a:\n    post:\n"
+            + (kind == "parameters" ? $"      parameters: [{reference}]\n" : "")
+            + (kind == "requestBodies" ? $"      requestBody: {reference}\n" : "")
+            + "      responses:\n        '200': "
+            + (kind == "responses" ? reference
+                : kind == "schemas" ? $"{{description: OK, content: {{application/json: {{schema: {reference}}}}}}}"
+                : "{description: OK}")
+            + $"\ncomponents: {{{components}}}\n";
+
+        var change = CompareSingle(paths, paths);
+
+        Assert.Equal((Classification.PotentiallyBreaking, expectedLocation), (change.Classification, change.Location));
         Assert.Contains("could not be compared", change.Explanation);
     }
 

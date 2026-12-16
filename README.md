@@ -38,9 +38,9 @@ ContractGuard supports OpenAPI 3.x in JSON and YAML. It is not a complete compat
 - A removed endpoint is breaking, and an added endpoint is non-breaking.
 - Parameters and whole request bodies follow the request rules.
 
-**Reported as potentially breaking for manual review:** added enum values, formats, limits, nullability, combined schemas (`allOf`, `oneOf`, `anyOf`), request data that becomes optional, response properties that become required or optional, added or removed responses and content types, and references to other files.
+**Reported as potentially breaking for manual review:** added enum values, formats, limits, pattern properties, nullability, combined schemas (`allOf`, `oneOf`, `anyOf`), request data that becomes optional, response properties that become required or optional, added or removed responses and content types, and references to other files.
 
-**Not checked:** security, servers, headers, callbacks, webhooks, default values, parameter formatting, read-only and write-only markers, discriminators and descriptions.
+**Not checked:** security, servers, headers, callbacks, webhooks, default values, parameter formatting, read-only and write-only markers, discriminators, descriptions, examples, and less common schema keywords such as `not`, `if` and `contains`.
 
 **Good to know**
 - A renamed path parameter is shown as one removed and one added endpoint.

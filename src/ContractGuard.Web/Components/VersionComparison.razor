@@ -69,8 +69,19 @@
         isComparing = true;
         await Task.Delay(1); // Lets the browser show the new button text before the work starts.
 
-        Compare();
-        isComparing = false;
+        try
+        {
+            Compare();
+        }
+        catch (Exception exception)
+        {
+            // Saved specifications are untrusted: unexpected content must not crash the app.
+            error = $"The versions could not be compared: {exception.Message}";
+        }
+        finally
+        {
+            isComparing = false;
+        }
     }
 
     private void Compare()
